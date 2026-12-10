@@ -76,7 +76,7 @@ function doPost(e) {
 
 function blackFriday_() {
   const value = PropertiesService.getScriptProperties().getProperty('blackFriday');
-  if (value === null) return true;
+  if (value === null) return false;
   if (value !== 'true' && value !== 'false') throw new Error('Configuração de Black Friday inválida.');
   return value === 'true';
 }

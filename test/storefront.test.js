@@ -100,6 +100,8 @@ test('resumo flutuante acompanha o total e abre o pedido', async () => {
 
 test('configuração Black Friday altera os textos sem desativar ofertas', async () => {
   const { context, get, snapshot } = await storefront();
+  assert.equal(get('offers-banner-title').textContent, 'OFERTAS ECOFITUS');
+  assert.equal(get('promotion-filter-label').textContent, 'OFERTAS');
   snapshot.blackFriday = false;
   await context.loadCatalog();
   assert.equal(get('offers-banner-title').textContent, 'OFERTAS ECOFITUS');
@@ -145,15 +147,17 @@ test('busca ignora acentos e encontra ID; filtro mantém apenas disponíveis', a
   assert.equal(get('products').children.length, 1);
 });
 
-test('seleciona Ecofitus ou Mova pelo fabricante e mantém o pedido', async () => {
+test('combina ou filtra Ecofitus e Mova e mantém o pedido', async () => {
   const { context, get, products, snapshot } = await storefront();
   products.push({ id: 'mova', name: 'Produto Mova', ean: '789002', maker: 'MIDIAN',
     priceCents: 1500, taxesConfirmed: true, stock: 5, multiple: 1, promotions: [] });
+  products.push({ id: 'outro', name: 'Outro produto', ean: '789003', maker: 'Outro',
+    priceCents: 1000, taxesConfirmed: true, stock: 5, multiple: 1, promotions: [] });
   snapshot.updatedAt++;
   await context.loadCatalog();
-  assert.equal(get('products').children.length, 2);
+  assert.equal(get('products').children.length, 4);
   context.addProduct(products[0]);
-  get('brand-mova').dispatch('click');
+  get('brand-ecofitus').dispatch('click');
   assert.equal(get('brand-mova')['aria-pressed'], 'true');
   assert.equal(get('brand-ecofitus')['aria-pressed'], 'false');
   assert.equal(get('products').children.length, 1);
@@ -163,6 +167,16 @@ test('seleciona Ecofitus ou Mova pelo fabricante e mantém o pedido', async () =
   get('search').dispatch('input');
   assert.equal(get('products').children.length, 0);
   get('brand-ecofitus').dispatch('click');
+  assert.equal(get('products').children.length, 1);
+  get('search').value = '';
+  get('search').dispatch('input');
+  assert.equal(get('products').children.length, 4);
+  get('brand-mova').dispatch('click');
+  assert.equal(get('products').children.length, 2);
+  get('brand-ecofitus').dispatch('click');
+  assert.equal(get('products').children.length, 0);
+  assert.match(get('empty').textContent, /Selecione Ecofitus ou Mova/);
+  get('brand-mova').dispatch('click');
   assert.equal(get('products').children.length, 1);
   assert.equal(get('cart-count').textContent, '4');
 });

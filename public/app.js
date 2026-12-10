@@ -11,7 +11,7 @@ let catalogViewKey = '';
 let campaignViewKey = '';
 let submitting = false;
 let promotionFilterActive = false;
-let selectedBrand = 'ECOFITUS';
+const selectedBrands = new Set(['ECOFITUS', 'MIDIAN']);
 let orderVersion = 0;
 let orderId = crypto.randomUUID();
 let verifiedCnpj = '';
@@ -333,8 +333,9 @@ function updateProductSummary(product, controls) {
 function renderProducts() {
   const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const query = normalize($('search').value.trim());
+  const brands = Array.from(selectedBrands, normalize);
   const visible = catalog.filter((p) =>
-    normalize(p.maker.trim()) === normalize(selectedBrand) &&
+    (brands.length === 2 || brands.includes(normalize(p.maker.trim()))) &&
     normalize(`${p.name} ${p.id} ${p.ean} ${p.maker}`).includes(query) &&
     (!$('available-only').checked || p.stock >= p.multiple) &&
     (!promotionFilterActive || activeDiscounts(p).length > 0));
@@ -349,6 +350,7 @@ function renderProducts() {
   productSummaries.clear();
   $('result-count').textContent = loading ? 'Carregando produtos...' : `${visible.length} ${visible.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`;
   $('empty').hidden = loading || stale || visible.length > 0;
+  $('empty').textContent = brands.length ? 'Nenhum produto encontrado. Tente outra busca ou ajuste os filtros.' : 'Selecione Ecofitus ou Mova para visualizar os produtos.';
   for (const product of visible) {
     const card = element('article', `product-card${activeDiscounts(product).length ? ' promotional' : ''}`);
     const openDetails = () => {
@@ -592,7 +594,7 @@ async function fetchCatalog() {
     const refreshCart = loading || catalogViewKey !== nextViewKey || campaignsChanged || stale !== data.stale;
     if (updatedAt && (catalogViewKey !== nextViewKey || campaignsChanged)) invalidateOrder();
     catalog = data.products;
-    const blackFriday = data.blackFriday !== false;
+    const blackFriday = data.blackFriday === true;
     $('offers-banner-title').textContent = blackFriday ? 'BLACK FRIDAY ECOFITUS' : 'OFERTAS ECOFITUS';
     $('promotion-filter-label').textContent = blackFriday ? 'BLACK FRIDAY / OFERTAS' : 'OFERTAS';
     if (typeof window.EcofitusCampaigns.setCampaigns === 'function') {
@@ -640,14 +642,15 @@ document.addEventListener('keydown', (event) => {
 $('search').addEventListener('input', renderProducts);
 $('sort').addEventListener('change', renderProducts);
 $('available-only').addEventListener('change', renderProducts);
-function selectBrand(brand) {
-  selectedBrand = brand;
-  $('brand-ecofitus').setAttribute('aria-pressed', String(brand === 'ECOFITUS'));
-  $('brand-mova').setAttribute('aria-pressed', String(brand === 'MIDIAN'));
+function toggleBrand(brand) {
+  if (selectedBrands.has(brand)) selectedBrands.delete(brand);
+  else selectedBrands.add(brand);
+  $('brand-ecofitus').setAttribute('aria-pressed', String(selectedBrands.has('ECOFITUS')));
+  $('brand-mova').setAttribute('aria-pressed', String(selectedBrands.has('MIDIAN')));
   renderProducts();
 }
-$('brand-ecofitus').addEventListener('click', () => selectBrand('ECOFITUS'));
-$('brand-mova').addEventListener('click', () => selectBrand('MIDIAN'));
+$('brand-ecofitus').addEventListener('click', () => toggleBrand('ECOFITUS'));
+$('brand-mova').addEventListener('click', () => toggleBrand('MIDIAN'));
 function setPromotionFilter(active) {
   promotionFilterActive = active;
   $('promotion-filter').setAttribute('aria-pressed', String(promotionFilterActive));

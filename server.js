@@ -137,7 +137,7 @@ async function readBlackFriday() {
   try {
     contents = await fs.readFile(settingsPath, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return true;
+    if (error.code === 'ENOENT') return false;
     throw error;
   }
   const settings = JSON.parse(contents);

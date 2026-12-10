@@ -88,14 +88,14 @@ test('configuração global de Black Friday exige autenticação e persiste no c
     nonce: '68b36a0a-27a7-4eaf-870b-231e6cfef229', payload: JSON.stringify(payload),
   } }).html;
   const catalog = () => app.context.doGet({ parameter: { callback: 'ecofitusCallback_abcdef' } }).text;
-  assert.match(catalog(), /"blackFriday":true/);
-  assert.match(send({ action: 'adminSettingsSave', auth: { ...auth, password: 'errada' }, blackFriday: false }), /"ok":false/);
-  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: 'false' }), /"ok":false/);
-  assert.match(catalog(), /"blackFriday":true/);
-  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: false }), /"blackFriday":false/);
+  assert.match(catalog(), /"blackFriday":false/);
+  assert.match(send({ action: 'adminSettingsSave', auth: { ...auth, password: 'errada' }, blackFriday: true }), /"ok":false/);
+  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: 'true' }), /"ok":false/);
   assert.match(catalog(), /"blackFriday":false/);
   assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: true }), /"blackFriday":true/);
   assert.match(catalog(), /"blackFriday":true/);
+  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: false }), /"blackFriday":false/);
+  assert.match(catalog(), /"blackFriday":false/);
 });
 
 test('Apps Script atualiza catálogo e salva pedido idempotente na planilha', () => {
