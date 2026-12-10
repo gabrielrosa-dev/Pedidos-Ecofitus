@@ -8,12 +8,17 @@ const crypto = require('node:crypto');
 
 function fakeAppsScript() {
   const cache = new Map();
+  const properties = new Map();
   const sheets = new Map();
   let catalogRequests = 0;
   let companyResponseCode = 200;
   const product = { id: 'b12', ean: '7896920307922', name: 'B12', hasImage: true, imageURL: 'https://example.com/product.png', promotions: { sales: [] }, prices: [{ finalPrice: 24.54, quantityAvailable: 500, multiple: 1 }] };
   const context = vm.createContext({
     console, Date, JSON, Number, String, Array, Math, Error, encodeURIComponent,
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (key) => properties.has(key) ? properties.get(key) : null,
+      setProperty: (key, value) => properties.set(key, value),
+    }) },
     CacheService: { getScriptCache: () => ({
       get: (key) => cache.get(key), put: (key, value) => cache.set(key, value), remove: (key) => cache.delete(key),
     }) },
@@ -71,6 +76,26 @@ test('Apps Script usa fallback quando a BrasilAPI não encontra ou não disponib
   assert.match(request(), /Razão social não localizada/);
   app.setCompanyResponseCode(404);
   assert.match(request(), /Razão social não localizada/);
+});
+
+test('configuração global de Black Friday exige autenticação e persiste no catálogo', () => {
+  const app = fakeAppsScript();
+  app.context.setup();
+  const hash = crypto.createHash('sha256').update('salt:senha-segura').digest('hex');
+  app.sheets.get('Representantes').appendRow(['rep@example.com', 'gabriel', 'salt', hash]);
+  const auth = { email: 'rep@example.com', password: 'senha-segura' };
+  const send = (payload) => app.context.doPost({ parameter: {
+    nonce: '68b36a0a-27a7-4eaf-870b-231e6cfef229', payload: JSON.stringify(payload),
+  } }).html;
+  const catalog = () => app.context.doGet({ parameter: { callback: 'ecofitusCallback_abcdef' } }).text;
+  assert.match(catalog(), /"blackFriday":true/);
+  assert.match(send({ action: 'adminSettingsSave', auth: { ...auth, password: 'errada' }, blackFriday: false }), /"ok":false/);
+  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: 'false' }), /"ok":false/);
+  assert.match(catalog(), /"blackFriday":true/);
+  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: false }), /"blackFriday":false/);
+  assert.match(catalog(), /"blackFriday":false/);
+  assert.match(send({ action: 'adminSettingsSave', auth, blackFriday: true }), /"blackFriday":true/);
+  assert.match(catalog(), /"blackFriday":true/);
 });
 
 test('Apps Script atualiza catálogo e salva pedido idempotente na planilha', () => {

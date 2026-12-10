@@ -100,10 +100,12 @@ test('encaminha operações de campanhas ao Apps Script autenticado', async () =
   await window.ecofitusRequest('/api/admin/campaigns/save', { auth, campaign });
   await window.ecofitusRequest('/api/admin/campaigns/delete', { auth, campaignId: 'one' });
   await window.ecofitusRequest('/api/admin/campaigns/image', { auth, mimeType: 'image/png', base64: 'AA==' });
+  await window.ecofitusRequest('/api/admin/settings', { auth, blackFriday: false });
   assert.deepEqual(requests.map((request) => request.action), [
-    'adminCampaignsList', 'adminCampaignSave', 'adminCampaignDelete', 'adminCampaignImageUpload',
+    'adminCampaignsList', 'adminCampaignSave', 'adminCampaignDelete', 'adminCampaignImageUpload', 'adminSettingsSave',
   ]);
   assert.deepEqual(requests[1].campaign, campaign);
   assert.equal(requests[2].campaignId, 'one');
   assert.equal(requests[3].mimeType, 'image/png');
+  assert.equal(requests[4].blackFriday, false);
 });

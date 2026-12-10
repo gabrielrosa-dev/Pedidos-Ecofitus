@@ -4,6 +4,7 @@ const status = document.getElementById('status');
 const list = document.getElementById('orders');
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 let selectedOrder = null;
+let blackFriday = null;
 for (const term of window.EcofitusTerms.terms) {
   const option = document.createElement('option');
   option.value = term;
@@ -65,6 +66,7 @@ async function load() {
     const data = await request(`/api/admin/orders${dateRangeQuery()}`);
     document.getElementById('representative-name').textContent = data.representative.name;
     document.getElementById('period-total').textContent = money(data.totalCents);
+    document.getElementById('period-commission').textContent = money(data.commissionCents);
     list.replaceChildren(...data.orders.map(orderCard));
     status.textContent = data.orders.length
       ? `${data.orders.length} pedido(s) encontrado(s) no período.`
@@ -73,6 +75,44 @@ async function load() {
     status.textContent = error.message;
   }
 }
+
+function renderBlackFriday() {
+  const button = document.getElementById('black-friday-toggle');
+  button.textContent = blackFriday ? 'Desativar Black Friday' : 'Ativar Black Friday';
+  button.setAttribute('aria-pressed', String(blackFriday));
+  button.disabled = false;
+}
+
+async function loadBlackFriday() {
+  try {
+    const data = await request('/api/catalog');
+    if (typeof data.blackFriday !== 'boolean') throw new Error('Configuração de Black Friday indisponível.');
+    blackFriday = data.blackFriday;
+    renderBlackFriday();
+  } catch (error) {
+    document.getElementById('black-friday-status').textContent = error.message;
+  }
+}
+
+document.getElementById('black-friday-toggle').addEventListener('click', async () => {
+  const button = document.getElementById('black-friday-toggle');
+  const status = document.getElementById('black-friday-status');
+  button.disabled = true;
+  status.textContent = 'Salvando configuração...';
+  try {
+    const data = await request('/api/admin/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ blackFriday: !blackFriday }),
+    });
+    if (typeof data.blackFriday !== 'boolean') throw new Error('Resposta da configuração inválida.');
+    blackFriday = data.blackFriday;
+    status.textContent = blackFriday ? 'Black Friday ativada na loja.' : 'Black Friday desativada na loja.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    renderBlackFriday();
+  }
+});
 
 function editedTotal() {
   let total = 0;
@@ -173,5 +213,6 @@ document.getElementById('current-month').addEventListener('click', () => {
   document.getElementById('start-date').value = format(start);
   document.getElementById('end-date').value = format(end);
   load();
+  loadBlackFriday();
 });
 load();

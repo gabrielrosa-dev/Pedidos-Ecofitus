@@ -16,14 +16,16 @@
   <main class="admin-main">
     <header class="admin-heading">
       <div><p class="eyebrow">HISTÓRICO PRIVADO</p><h1>Pedidos de <span id="representative-name">...</span></h1><p>Consulte, ajuste e recupere o espelho dos seus pedidos.</p></div>
-      <button id="refresh" class="lookup-button" type="button">Atualizar histórico</button>
+      <div class="admin-heading-actions"><button id="black-friday-toggle" class="admin-secondary-button" type="button" disabled>Carregando Black Friday...</button><button id="refresh" class="lookup-button" type="button">Atualizar histórico</button></div>
     </header>
+    <p id="black-friday-status" class="admin-status" role="status"></p>
     <section class="admin-filters" aria-label="Filtro por período">
       <label>Data inicial<input id="start-date" type="date"></label>
       <label>Data final<input id="end-date" type="date"></label>
       <button id="apply-filter" class="lookup-button" type="button">Pesquisar</button>
       <button id="current-month" class="admin-secondary-button" type="button">Mês atual</button>
       <div class="admin-total"><span>Total do período</span><strong id="period-total">R$ 0,00</strong></div>
+      <div class="admin-total"><span>Comissão (8%)</span><strong id="period-commission">R$ 0,00</strong></div>
     </section>
     <p id="status" class="admin-status" role="status">Carregando pedidos...</p>
     <div id="orders" class="admin-orders"></div>

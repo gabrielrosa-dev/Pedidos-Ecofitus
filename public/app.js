@@ -11,6 +11,7 @@ let catalogViewKey = '';
 let campaignViewKey = '';
 let submitting = false;
 let promotionFilterActive = false;
+let selectedBrand = 'ECOFITUS';
 let orderVersion = 0;
 let orderId = crypto.randomUUID();
 let verifiedCnpj = '';
@@ -333,6 +334,7 @@ function renderProducts() {
   const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const query = normalize($('search').value.trim());
   const visible = catalog.filter((p) =>
+    normalize(p.maker.trim()) === normalize(selectedBrand) &&
     normalize(`${p.name} ${p.id} ${p.ean} ${p.maker}`).includes(query) &&
     (!$('available-only').checked || p.stock >= p.multiple) &&
     (!promotionFilterActive || activeDiscounts(p).length > 0));
@@ -540,6 +542,8 @@ function renderCart() {
   $('cart-count').textContent = String(count);
   $('cart-empty').hidden = cart.size > 0 || selectedCampaigns.size > 0;
   $('cart-total').textContent = money(total);
+  $('floating-order-total').textContent = productInvalid || campaignInvalid ? 'Total indisponível' : money(total);
+  $('floating-order').hidden = !cart.size && !selectedCampaigns.size;
   $('progress-bar').style.width = `${Math.min(100, total / 5000 * 100)}%`;
   $('minimum-text').textContent = total >= 5000 ? 'Pedido mínimo atingido ✓' : `Faltam ${money(5000 - total)} para o pedido mínimo.`;
   $('submit-order').disabled = submitting || stale || !assignedRepresentative || productInvalid || campaignInvalid || (!cart.size && !selectedCampaigns.size) || total < 5000;
@@ -588,6 +592,9 @@ async function fetchCatalog() {
     const refreshCart = loading || catalogViewKey !== nextViewKey || campaignsChanged || stale !== data.stale;
     if (updatedAt && (catalogViewKey !== nextViewKey || campaignsChanged)) invalidateOrder();
     catalog = data.products;
+    const blackFriday = data.blackFriday !== false;
+    $('offers-banner-title').textContent = blackFriday ? 'BLACK FRIDAY ECOFITUS' : 'OFERTAS ECOFITUS';
+    $('promotion-filter-label').textContent = blackFriday ? 'BLACK FRIDAY / OFERTAS' : 'OFERTAS';
     if (typeof window.EcofitusCampaigns.setCampaigns === 'function') {
       window.EcofitusCampaigns.setCampaigns(activeCampaigns);
     }
@@ -624,6 +631,7 @@ async function fetchCatalog() {
 }
 
 $('open-cart').addEventListener('click', () => setCartOpen(true));
+$('floating-open-cart').addEventListener('click', () => setCartOpen(true));
 $('close-cart').addEventListener('click', () => setCartOpen(false));
 $('overlay').addEventListener('click', () => setCartOpen(false));
 document.addEventListener('keydown', (event) => {
@@ -632,6 +640,14 @@ document.addEventListener('keydown', (event) => {
 $('search').addEventListener('input', renderProducts);
 $('sort').addEventListener('change', renderProducts);
 $('available-only').addEventListener('change', renderProducts);
+function selectBrand(brand) {
+  selectedBrand = brand;
+  $('brand-ecofitus').setAttribute('aria-pressed', String(brand === 'ECOFITUS'));
+  $('brand-mova').setAttribute('aria-pressed', String(brand === 'MIDIAN'));
+  renderProducts();
+}
+$('brand-ecofitus').addEventListener('click', () => selectBrand('ECOFITUS'));
+$('brand-mova').addEventListener('click', () => selectBrand('MIDIAN'));
 function setPromotionFilter(active) {
   promotionFilterActive = active;
   $('promotion-filter').setAttribute('aria-pressed', String(promotionFilterActive));

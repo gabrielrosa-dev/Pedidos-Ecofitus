@@ -143,10 +143,14 @@
 .shop .campaign-controls .campaign-dot[aria-current="true"]::after{width:12px;height:12px;background:#1b4c35}
 .shop .campaign-controls .campaign-dot:hover{background:#dcebdd}
 .shop .catalog{padding:44px 6% 90px}
-.shop .toolbar{align-items:stretch;gap:10px;margin-top:24px}
+.shop .toolbar{align-items:stretch;flex-wrap:wrap;gap:10px;margin-top:24px}
 .shop .search,.shop .sort-label,.availability-filter,.promotion-filter{border:1px solid #dce7dc;border-radius:10px;background:#fff}
+.shop .search{min-width:200px}
 .shop .search:focus-within{border-color:#5d956b;box-shadow:0 0 0 3px #dcecdf}
 .shop .search input,.shop .sort-label select{font-size:14px}
+.catalog-brands{display:flex;gap:4px;padding:4px;border:1px solid #dce7dc;border-radius:10px;background:#fff}
+.catalog-brands button{padding:0 12px;border:0;border-radius:7px;background:transparent;color:#315b3c;font-size:12px;font-weight:700}
+.catalog-brands button[aria-pressed="true"]{background:#204c33;color:#fff}
 .promotion-filter{padding:0 18px;border-color:#ed7f16!important;background:#fff2df!important;color:#9e4300!important;box-shadow:0 4px 12px #d96b1320;font-size:12px;font-weight:900;letter-spacing:.35px;white-space:nowrap}
 .promotion-filter:hover{background:#edf5e8}
 .promotion-filter[aria-pressed="true"]{border-color:#d64d00!important;background:#e85d04!important;color:#fff!important;box-shadow:0 5px 14px #b9460040}
@@ -155,6 +159,13 @@
 .shop .black-friday-banner strong{font-size:16px;letter-spacing:1px;text-shadow:0 1px 2px #7d2800}
 .shop .black-friday-banner b{padding:7px 12px;border:1px solid #ffffff88;border-radius:999px;background:#fff;color:#bd4300;font-size:11px;letter-spacing:.4px}
 .shop .black-friday-banner:hover b{background:#fff1d6;transform:translateY(-1px)}
+.floating-order{position:fixed;z-index:4;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:24px;width:min(460px,calc(100% - 24px));padding:12px 16px;border:1px solid #d5e3d5;border-radius:12px;background:#fff;box-shadow:0 6px 25px #163b2b40}
+.floating-order span,.floating-order strong{display:block}
+.floating-order span{font-size:11px;color:#627567}
+.floating-order strong{margin-top:3px;color:#173b2b;font-size:18px}
+.floating-order button{border:0;border-radius:8px;padding:12px 18px;background:#204c33;color:#fff;font-weight:700}
+.shop.cart-open .floating-order{visibility:hidden}
+.shop:has(.floating-order:not([hidden])) footer{padding-bottom:105px}
 .shop .header{top:48px}
 .representative-link-warning{padding:12px;border:1px solid #edb46c;border-radius:8px;background:#fff3df;color:#8f4100;font-size:12px;line-height:1.5}
 .product-offer-reason{display:block;max-width:145px;margin-top:6px;color:#a34a00;font-size:10px;line-height:1.35;font-weight:700}
@@ -209,6 +220,8 @@
   .shop .catalog{padding:36px 5% 65px}
   .shop .toolbar{display:grid;grid-template-columns:1fr 1fr}
   .shop .search{grid-column:1/-1}
+  .catalog-brands{min-height:42px}
+  .catalog-brands button{flex:1}
   .promotion-filter{min-height:42px}
   .shop .sort-label{padding:0 10px}
   .shop .sort-label select{font-size:12px;min-width:0}

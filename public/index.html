@@ -19,12 +19,12 @@
   <script src="./representatives.js" defer></script>
   <script src="./campaigns.js?v=27a75f8" defer></script>
   <script src="./experience.js?v=27a75f8" defer></script>
-  <script src="./app.js?v=offers-v1" defer></script>
+  <script src="./app.js?v=offers-v2" defer></script>
 </head>
 <body class="shop">
   <button class="black-friday-banner" id="black-friday-banner" type="button" aria-controls="produtos">
     <span aria-hidden="true">🔥</span>
-    <strong>BLACK FRIDAY ECOFITUS</strong>
+    <strong id="offers-banner-title">OFERTAS ECOFITUS</strong>
     <span>Preços especiais por campanha e quantidade</span>
     <b>VER OFERTAS <span aria-hidden="true">↓</span></b>
   </button>
@@ -50,7 +50,11 @@
       </div>
       <div class="toolbar">
         <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Busque por nome, código ou marca..." aria-label="Buscar produtos"></label>
-        <button type="button" class="promotion-filter" id="promotion-filter" aria-pressed="false"><span aria-hidden="true">🔥</span> BLACK FRIDAY / OFERTAS</button>
+        <div class="catalog-brands" role="group" aria-label="Selecionar catálogo">
+          <button type="button" id="brand-ecofitus" aria-pressed="true">Ecofitus</button>
+          <button type="button" id="brand-mova" aria-pressed="false">Mova</button>
+        </div>
+        <button type="button" class="promotion-filter" id="promotion-filter" aria-pressed="false"><span aria-hidden="true">🔥</span> <strong id="promotion-filter-label">OFERTAS</strong></button>
         <label class="availability-filter"><input id="available-only" type="checkbox"> Apenas disponíveis</label>
         <label class="sort-label">Ordenar por <select id="sort" aria-label="Ordenar produtos"><option value="name">Nome A–Z</option><option value="price-low">Menor preço</option><option value="price-high">Maior preço</option></select></label>
       </div>
@@ -62,6 +66,10 @@
     </section>
   </main>
   <footer><div class="footer-brand">eco<span>fitus</span><small>Mais natureza no seu dia.</small></div><p>Catálogo de produtos · Pedidos sujeitos à confirmação comercial.</p><div class="footer-links"><a href="./admin/">Área do representante</a><a href="#produtos">Voltar ao catálogo ↑</a></div></footer>
+  <div class="floating-order" id="floating-order" hidden>
+    <div><span>Total do pedido</span><strong id="floating-order-total" aria-live="polite">R$ 0,00</strong></div>
+    <button id="floating-open-cart" type="button">Ver pedido</button>
+  </div>
   <dialog id="campaign-dialog" aria-labelledby="campaign-dialog-title">
     <div class="campaign-dialog-content">
       <button type="button" id="campaign-close" class="close campaign-close" aria-label="Fechar exemplo">×</button>

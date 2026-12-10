@@ -82,6 +82,36 @@ test('carrinho permanece após recarregar e atualizar o catálogo', async () => 
   assert.equal(reloaded.get('cart-count').textContent, '3');
 });
 
+test('resumo flutuante acompanha o total e abre o pedido', async () => {
+  const { context, get, products, snapshot } = await storefront();
+  assert.equal(get('floating-order').hidden, true);
+  context.addProduct(products[0]);
+  assert.equal(get('floating-order').hidden, false);
+  assert.equal(get('floating-order-total').textContent, get('cart-total').textContent);
+  get('floating-open-cart').dispatch('click');
+  assert.equal(get('cart')['aria-hidden'], 'false');
+  products[0].priceCents = 4000;
+  snapshot.updatedAt++;
+  await context.loadCatalog();
+  assert.match(get('floating-order-total').textContent, /120,00/);
+  get('cart-items').children[0].children[0].children[3].dispatch('click');
+  assert.equal(get('floating-order').hidden, true);
+});
+
+test('configuração Black Friday altera os textos sem desativar ofertas', async () => {
+  const { context, get, snapshot } = await storefront();
+  snapshot.blackFriday = false;
+  await context.loadCatalog();
+  assert.equal(get('offers-banner-title').textContent, 'OFERTAS ECOFITUS');
+  assert.equal(get('promotion-filter-label').textContent, 'OFERTAS');
+  get('black-friday-banner').dispatch('click');
+  assert.equal(get('promotion-filter')['aria-pressed'], 'true');
+  snapshot.blackFriday = true;
+  await context.loadCatalog();
+  assert.match(get('offers-banner-title').textContent, /BLACK FRIDAY/);
+  assert.match(get('promotion-filter-label').textContent, /BLACK FRIDAY/);
+});
+
 test('catálogo aplica campanhas atualizadas ao carrossel e mantém o preço definido', async () => {
   const { context, snapshot } = await storefront();
   const campaign = {
@@ -113,6 +143,28 @@ test('busca ignora acentos e encontra ID; filtro mantém apenas disponíveis', a
   get('available-only').checked = true;
   get('available-only').dispatch('change');
   assert.equal(get('products').children.length, 1);
+});
+
+test('seleciona Ecofitus ou Mova pelo fabricante e mantém o pedido', async () => {
+  const { context, get, products, snapshot } = await storefront();
+  products.push({ id: 'mova', name: 'Produto Mova', ean: '789002', maker: 'MIDIAN',
+    priceCents: 1500, taxesConfirmed: true, stock: 5, multiple: 1, promotions: [] });
+  snapshot.updatedAt++;
+  await context.loadCatalog();
+  assert.equal(get('products').children.length, 2);
+  context.addProduct(products[0]);
+  get('brand-mova').dispatch('click');
+  assert.equal(get('brand-mova')['aria-pressed'], 'true');
+  assert.equal(get('brand-ecofitus')['aria-pressed'], 'false');
+  assert.equal(get('products').children.length, 1);
+  context.addProduct(products[2]);
+  assert.match(get('floating-order-total').textContent, /105,00/);
+  get('search').value = 'óleo';
+  get('search').dispatch('input');
+  assert.equal(get('products').children.length, 0);
+  get('brand-ecofitus').dispatch('click');
+  assert.equal(get('products').children.length, 1);
+  assert.equal(get('cart-count').textContent, '4');
 });
 
 test('botão de promoções filtra apenas ofertas ativas', async () => {
@@ -229,11 +281,14 @@ test('quantidade no cartão considera itens de campanhas e não é interrompida 
   get('search').value = 'oleo';
   get('search').dispatch('input');
   context.window.EcofitusCampaigns.getCampaign = () => ({
-    title: 'Teste', benefit: '', totalCents: 0,
+    title: 'Teste', benefit: '', totalCents: 9000,
     lines: [{ product: products[0], quantity: 3, bonus: 3, priceCents: 3000 }],
   });
   vm.runInContext("selectedCampaigns.add('teste')", context);
   context.addProduct(products[0]);
+  assert.equal(get('floating-order').hidden, false);
+  assert.equal(get('floating-order-total').textContent, get('cart-total').textContent);
+  assert.match(get('floating-order-total').textContent, /180,00/);
   const summary = get('products').children[0].children[1].children.slice(-1)[0];
   const input = summary.children[1].children[1];
   input.value = '9';

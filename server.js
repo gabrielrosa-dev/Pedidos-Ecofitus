@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { scryptSync, timingSafeEqual } = require('node:crypto');
+const { scryptSync, timingSafeEqual, randomUUID } = require('node:crypto');
 const { normalizeCatalog, buildOrder, calculateOrder, verifyPriceQuote, MAX_AGE_MS } = require('./catalog');
 const { lookupCompany } = require('./registry');
 const { saveOrder, listOrders, updateOrder, fingerprint } = require('./orders');
@@ -18,6 +18,7 @@ const refreshMs = 30 * 1000;
 const cachePath = path.join(__dirname, 'data', 'catalog.json');
 const ordersPath = path.resolve(process.env.ORDERS_DIR || path.join(__dirname, 'data', 'orders'));
 const adminUsersPath = path.resolve(process.env.ADMIN_USERS_FILE || path.join(__dirname, 'data', 'admin-users.json'));
+const settingsPath = path.join(__dirname, 'data', 'store-settings.json');
 const allowedOrigin = process.env.ALLOWED_ORIGIN || '';
 const assets = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -131,6 +132,19 @@ async function readJson(req) {
   try { return JSON.parse(body); } catch { throw new Error('Dados do pedido inválidos.'); }
 }
 
+async function readBlackFriday() {
+  let contents;
+  try {
+    contents = await fs.readFile(settingsPath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return true;
+    throw error;
+  }
+  const settings = JSON.parse(contents);
+  if (!settings || typeof settings.blackFriday !== 'boolean') throw new Error('Configuração de Black Friday inválida.');
+  return settings.blackFriday;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -151,8 +165,25 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         products: state.products, updatedAt: state.updatedAt,
         stale: Boolean(state.error) || !state.updatedAt || Date.now() - state.updatedAt > MAX_AGE_MS,
-        error: state.error,
+        error: state.error, blackFriday: await readBlackFriday(),
       });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/admin/settings') {
+      if (!requireAdmin(req, res)) return;
+      if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+        return sendJson(res, 415, { error: 'Tipo de conteúdo inválido.' });
+      }
+      const input = await readJson(req);
+      if (!input || typeof input.blackFriday !== 'boolean') return sendJson(res, 400, { error: 'Configuração de Black Friday inválida.' });
+      await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+      const temporaryPath = `${settingsPath}.${randomUUID()}.tmp`;
+      try {
+        await fs.writeFile(temporaryPath, JSON.stringify({ blackFriday: input.blackFriday }), 'utf8');
+        await fs.rename(temporaryPath, settingsPath);
+      } finally {
+        await fs.unlink(temporaryPath).catch((error) => { if (error.code !== 'ENOENT') console.error('Falha ao remover arquivo temporário:', error.message); });
+      }
+      return sendJson(res, 200, { blackFriday: input.blackFriday });
     }
     if (req.method === 'POST' && url.pathname === '/api/order') {
       if (!adminUsers.length) return sendJson(res, 503, { error: 'Histórico de pedidos não configurado. Entre em contato com a equipe comercial.' });

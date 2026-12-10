@@ -34,10 +34,12 @@
       <header class="admin-heading">
         <div><p class="eyebrow">HISTÓRICO PRIVADO</p><h1>Pedidos de <span id="representative-name">...</span></h1><p>Consulte, ajuste e recupere o espelho dos seus pedidos.</p></div>
         <div class="admin-heading-actions">
+          <button id="black-friday-toggle" class="admin-secondary-button" type="button" disabled>Carregando Black Friday...</button>
           <button id="manage-campaigns" class="admin-secondary-button" type="button">Gerenciar campanhas</button>
           <button id="logout" class="admin-secondary-button" type="button">Sair</button>
         </div>
       </header>
+      <p id="black-friday-status" class="admin-status" role="status"></p>
       <div id="admin-orders-view">
       <section class="admin-filters" aria-label="Filtro por período">
         <label>Data inicial<input id="start-date" type="date"></label>

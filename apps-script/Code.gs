@@ -23,7 +23,7 @@ function doGet(e) {
   }
   let result;
   try {
-    result = { ok: true, data: { ...catalog_(), campaigns: listCampaignConfigs_() } };
+    result = { ok: true, data: { ...catalog_(), campaigns: listCampaignConfigs_(), blackFriday: blackFriday_() } };
   } catch (error) {
     console.error('Falha ao consultar catálogo: ' + error.message);
     result = { ok: false, error: 'Não foi possível atualizar o catálogo. Tente novamente.' };
@@ -59,6 +59,11 @@ function doPost(e) {
       data = deleteAdminCampaign_(input.auth, input.campaignId);
     } else if (input.action === 'adminCampaignImageUpload') {
       data = uploadAdminCampaignImage_(input.auth, input.mimeType, input.base64);
+    } else if (input.action === 'adminSettingsSave') {
+      adminAccount_(input.auth);
+      if (typeof input.blackFriday !== 'boolean') throw new Error('Configuração de Black Friday inválida.');
+      PropertiesService.getScriptProperties().setProperty('blackFriday', String(input.blackFriday));
+      data = { blackFriday: input.blackFriday };
     } else {
       throw new Error('Operação inválida.');
     }
@@ -67,6 +72,13 @@ function doPost(e) {
     console.error('Falha ao processar requisição: ' + error.message);
     return response_({ nonce, ok: false, error: error.message || 'Falha ao processar pedido.' });
   }
+}
+
+function blackFriday_() {
+  const value = PropertiesService.getScriptProperties().getProperty('blackFriday');
+  if (value === null) return true;
+  if (value !== 'true' && value !== 'false') throw new Error('Configuração de Black Friday inválida.');
+  return value === 'true';
 }
 
 function spreadsheet_() {

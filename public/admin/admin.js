@@ -11,6 +11,7 @@ let editingCampaignItems = [];
 let selectedImageFile = null;
 let previewObjectUrl = '';
 let imageSelectionInvalid = false;
+let blackFriday = null;
 for (const term of window.EcofitusTerms.terms) {
   const option = document.createElement('option');
   option.value = term;
@@ -28,9 +29,39 @@ function element(tag, className, text) {
 async function loadCatalog() {
   const snapshot = await window.ecofitusRequest('/api/catalog');
   catalog = snapshot.products || [];
+  if (typeof snapshot.blackFriday === 'boolean') {
+    blackFriday = snapshot.blackFriday;
+    renderBlackFriday();
+  } else {
+    $('black-friday-status').textContent = 'Controle de Black Friday indisponível. Atualize o serviço da loja.';
+  }
   populateCampaignProductSelect();
   return snapshot;
 }
+
+function renderBlackFriday() {
+  const button = $('black-friday-toggle');
+  button.textContent = blackFriday ? 'Desativar Black Friday' : 'Ativar Black Friday';
+  button.setAttribute('aria-pressed', String(blackFriday));
+  button.disabled = false;
+}
+
+$('black-friday-toggle').addEventListener('click', async () => {
+  if (blackFriday === null) return;
+  const button = $('black-friday-toggle');
+  button.disabled = true;
+  $('black-friday-status').textContent = 'Salvando configuração...';
+  try {
+    const result = await window.ecofitusRequest('/api/admin/settings', { auth: credentials, blackFriday: !blackFriday });
+    if (typeof result.blackFriday !== 'boolean') throw new Error('Resposta da configuração inválida.');
+    blackFriday = result.blackFriday;
+    $('black-friday-status').textContent = blackFriday ? 'Black Friday ativada na loja.' : 'Black Friday desativada na loja.';
+  } catch (error) {
+    $('black-friday-status').textContent = error.message;
+  } finally {
+    renderBlackFriday();
+  }
+});
 
 function request(operation, values = {}) {
   return window.ecofitusRequest(`/api/admin/orders${operation}`, {
@@ -294,6 +325,7 @@ $('admin-login-form').addEventListener('submit', async (event) => {
    const [catalogResult, campaignsResult] = await Promise.allSettled([loadCatalog(), loadCampaigns()]);
    if (catalogResult.status === 'rejected') {
      $('campaign-manager-status').textContent = `Catálogo indisponível para editar produtos: ${catalogResult.reason.message}`;
+     $('black-friday-status').textContent = `Não foi possível carregar a configuração: ${catalogResult.reason.message}`;
    }
    if (campaignsResult.status === 'rejected') {
      $('campaign-manager-status').textContent = campaignsResult.reason.message;
@@ -460,4 +492,8 @@ $('logout').addEventListener('click', () => {
   $('admin-login-panel').hidden = false;
   $('admin-password').value = '';
   $('orders').replaceChildren();
+  blackFriday = null;
+  $('black-friday-toggle').disabled = true;
+  $('black-friday-toggle').textContent = 'Carregando Black Friday...';
+  $('black-friday-status').textContent = '';
 });
