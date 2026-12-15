@@ -33,6 +33,13 @@ test('aceita exatamente R$ 50 e calcula o total pelo catálogo', () => {
   assert.match(message, /Prazo informado: 28 dias/);
   assert.match(message, /Razão social: Empresa Teste/);
 });
+test('inclui observação opcional e rejeita conteúdo inválido', () => {
+  assert.match(buildOrder({ ...order, notes: '  Entregar à tarde\nRecepção  ' }, products, now, 'Empresa Teste', now), /Observação: Entregar à tarde\nRecepção/);
+  assert.doesNotMatch(buildOrder(order, products, now, 'Empresa Teste', now), /Observação:/);
+  for (const notes of ['x'.repeat(1001), 'texto\u0000inválido', 123]) {
+    assert.throws(() => buildOrder({ ...order, notes }, products, now, 'Empresa Teste', now), /observação/i);
+  }
+});
 test('recusa mínimo não atingido e estoque ou múltiplo inválidos', () => {
   assert.throws(() => buildOrder({ ...order, items: [{ id: 'a', quantity: 2 }] }, products, now, 'Empresa Teste', now), /mínimo/);
   for (const quantity of [3, 12, 0, -2, 1.5]) {

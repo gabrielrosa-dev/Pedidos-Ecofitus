@@ -115,7 +115,7 @@ test('Apps Script atualiza catálogo e salva pedido idempotente na planilha', ()
   assert.equal(app.getCatalogRequests(), 2);
   assert.equal(app.context.doGet({ parameter: { callback: 'alert(1)' } }).text, 'Requisição inválida.');
   const id = '68b36a0a-27a7-4eaf-870b-231e6cfef229';
-  const order = { id, representativeId: 'gabriel', cnpj: '23624691000108', terms: '28 dias', items: [], campaigns: ['b12-pix'],
+  const order = { id, representativeId: 'gabriel', cnpj: '23624691000108', terms: '28 dias', notes: 'Entregar à tarde', items: [], campaigns: ['b12-pix'],
     priceQuote: { items: [], campaigns: [{ id: 'b12-pix', items: [{ id: 'b12', priceCents: 2454 }] }] } };
   const request = { parameter: { nonce: '68b36a0a-27a7-4eaf-870b-231e6cfef229', payload: JSON.stringify({ action: 'order', order }) } };
   app.setCompanyResponseCode(503);
@@ -127,8 +127,14 @@ test('Apps Script atualiza catálogo e salva pedido idempotente na planilha', ()
   assert.equal(row[7], 4908);
   assert.equal(JSON.parse(row[9]).campaigns[0].id, 'b12-pix');
   assert.equal(JSON.parse(row[9]).representativeId, 'gabriel');
+  assert.equal(JSON.parse(row[9]).notes, 'Entregar à tarde');
+  assert.match(row[8], /Observação: Entregar à tarde/);
+  assert.match(decodeURIComponent(result), /Observação: Entregar à tarde/);
   assert.equal(row[10], 'Gabriel');
   app.context.doPost(request);
+  assert.equal(app.sheets.get('Pedidos').rows.length, 2);
+  const changedRequest = { parameter: { ...request.parameter, payload: JSON.stringify({ action: 'order', order: { ...order, notes: 'Outra observação' } }) } };
+  assert.match(app.context.doPost(changedRequest).html, /Identificador já utilizado/);
   assert.equal(app.sheets.get('Pedidos').rows.length, 2);
 });
 
@@ -154,6 +160,13 @@ test('verificação de configuração exige a aba de pedidos e consulta o catál
   assert.equal(app.getCatalogRequests(), 1);
 });
 
+test('identifica módulos do Apps Script publicados em versões incompatíveis', () => {
+  const app = fakeAppsScript();
+  app.context.setup();
+  vm.runInContext('catalogCore_ = () => ({})', app.context);
+  assert.throws(() => app.context.checkSetup(), /Atualize todos os arquivos do Apps Script/);
+});
+
 test('Apps Script autentica representante e isola, filtra e edita histórico', () => {
   const app = fakeAppsScript();
   app.context.setup();
@@ -166,7 +179,7 @@ test('Apps Script autentica representante e isola, filtra e edita histórico', (
     id: '68b36a0a-27a7-4eaf-870b-231e6cfef229',
     createdAt: '2026-11-10T12:00:00.000Z',
     representativeId: 'gabriel', cnpj: '23624691000108',
-    companyName: 'Empresa antiga', terms: '28 dias',
+    companyName: 'Empresa antiga', terms: '28 dias', notes: 'Entregar à tarde',
     items: [{ id: 'b12', ean: '789', name: 'Produto antigo', quantity: 2, priceCents: 3000 }],
     campaigns: [], totalCents: 6000, message: 'Espelho antigo',
   };
@@ -196,6 +209,7 @@ test('Apps Script autentica representante e isola, filtra e edita histórico', (
   });
   assert.equal(changed.data.order.totalCents, 12500);
   assert.match(changed.data.order.message, /Produto novo/);
+  assert.match(changed.data.order.message, /Observação: Entregar à tarde/);
   assert.equal(changed.data.order.campaigns[0].totalCents, 5000);
   const denied = responseJson(app.context.doPost({
     parameter: {

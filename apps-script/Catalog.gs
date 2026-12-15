@@ -211,6 +211,14 @@ function verifyPriceQuote(input, order) {
   }
 }
 
+function normalizeOrderNotes(value) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string' || value.length > 1000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)) {
+    throw new Error('A observação deve ter até 1000 caracteres e conter apenas texto.');
+  }
+  return value.trim();
+}
+
 function buildOrder(input, catalog, updatedAt, companyName, now = Date.now()) {
   if (!updatedAt || now - updatedAt > MAX_AGE_MS || now < updatedAt) {
     throw new Error('Catálogo desatualizado. Aguarde a atualização para enviar o pedido.');
@@ -224,6 +232,7 @@ function buildOrder(input, catalog, updatedAt, companyName, now = Date.now()) {
   if (!isValidTerm(input.terms)) {
     throw new Error('Selecione um prazo válido.');
   }
+  const notes = normalizeOrderNotes(input.notes);
   const result = calculateOrder({ ...input, campaigns: input.campaigns === undefined ? [] : input.campaigns }, catalog, now);
   const formatLine = (item) => {
     const name = `${item.name.replace(/[\r\n]/g, ' ')} (${item.ean || item.id})`;
@@ -243,6 +252,7 @@ function buildOrder(input, catalog, updatedAt, companyName, now = Date.now()) {
     ...lines,
     '',
     `*Total: ${money(result.totalCents)}*`,
+    ...(notes ? ['', `Observação: ${notes}`] : []),
   ].join('\n');
 }
 
@@ -250,7 +260,7 @@ function money(cents) {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-module.exports = { normalizeCatalog, validCnpj, buildOrder, calculateOrder, verifyPriceQuote, MAX_AGE_MS, MINIMUM_CENTS, isValidTerm, setCampaigns };
+module.exports = { normalizeCatalog, validCnpj, buildOrder, calculateOrder, verifyPriceQuote, normalizeOrderNotes, MAX_AGE_MS, MINIMUM_CENTS, isValidTerm, setCampaigns };
 
 return module.exports;
 }

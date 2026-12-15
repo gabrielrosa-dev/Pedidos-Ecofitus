@@ -31,7 +31,7 @@ test('edita pedido do próprio representante e recalcula mensagem e total', asyn
   const input = { representativeId: 'gabriel', cnpj: '23624691000108', terms: '28 dias', items: [{ id: 'a', quantity: 2 }] };
   await saveOrder(directory, id, {
     createdAt: '2026-01-01T00:00:00.000Z', representativeId: 'gabriel', cnpj: '23624691000108',
-    companyName: 'Empresa', terms: '28 dias',
+    companyName: 'Empresa', terms: '28 dias', notes: 'Entregar à tarde',
     items: [{ id: 'a', name: 'Produto antigo', ean: '123', quantity: 2, priceCents: 3000 }],
     campaigns: [], totalCents: 6000, message: 'original',
   }, fingerprint(input));
@@ -46,6 +46,13 @@ test('edita pedido do próprio representante e recalcula mensagem e total', asyn
   assert.equal(updated.totalCents, 7500);
   assert.equal(updated.companyName, 'Empresa alterada');
   assert.match(updated.message, /Produto novo/);
+  assert.match(updated.message, /Observação: Entregar à tarde/);
   assert.match(updated.message, /R\$ 75,00/);
   assert.equal((await listOrders(directory))[0].items[0].quantity, 3);
+});
+
+test('identificador considera a observação sem alterar pedidos antigos sem observação', () => {
+  const input = { representativeId: 'gabriel', cnpj: '23624691000108', terms: '28 dias', items: [], campaigns: [] };
+  assert.equal(fingerprint(input), fingerprint({ ...input, notes: '  ' }));
+  assert.notEqual(fingerprint(input), fingerprint({ ...input, notes: 'Entregar à tarde' }));
 });

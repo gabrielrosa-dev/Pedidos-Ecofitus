@@ -773,6 +773,7 @@ $('order-form').addEventListener('submit', async (event) => {
         representativeId: assignedRepresentative.id,
         cnpj: $('cnpj').value,
         terms: $('terms').value,
+        notes: $('order-notes').value,
         items: Array.from(cart, ([id, quantity]) => ({ id, quantity })),
         campaigns: Array.from(selectedCampaigns),
         priceQuote,
@@ -797,16 +798,17 @@ $('order-form').addEventListener('submit', async (event) => {
     whatsappWindow = null;
     cart.clear();
     selectedCampaigns.clear();
+    $('order-notes').value = '';
     orderId = crypto.randomUUID();
     persistCart();
   } catch (error) {
     if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-    if (orderRequested) {
-      if (catalogRequestInFlight) await catalogRequestInFlight;
-      await loadCatalog();
-    }
     $('order-error').textContent = error.message;
     $('order-error').hidden = false;
+    if (orderRequested) {
+      const refresh = catalogRequestInFlight ? catalogRequestInFlight.then(() => loadCatalog()) : loadCatalog();
+      refresh.catch((refreshError) => console.error('Falha ao atualizar catálogo:', refreshError.message));
+    }
   } finally {
     submitting = false;
     renderCart();

@@ -209,7 +209,7 @@ const server = http.createServer(async (req, res) => {
         const saved = await saveOrder(ordersPath, input.id, {
           representativeId: representative.id, representativeName: representative.name,
           createdAt, cnpj: company.cnpj, companyName: company.name,
-          terms: input.terms.trim(), ...order, message: fullMessage,
+          terms: input.terms.trim(), notes: (input.notes || '').trim(), ...order, message: fullMessage,
         }, fingerprint(input));
         const owner = getRepresentative(saved.representativeId);
         return sendJson(res, 200, { id: saved.id, url: `https://wa.me/${owner.whatsapp}?text=${encodeURIComponent(saved.message)}` });

@@ -254,8 +254,19 @@ function checkSetup() {
   if (!spreadsheet_().getSheetByName('Pedidos')) throw new Error('Aba Pedidos não encontrada. Execute setup.');
   if (!spreadsheet_().getSheetByName('Representantes')) throw new Error('Aba Representantes não encontrada. Execute setup.');
   if (!spreadsheet_().getSheetByName('Campanhas')) throw new Error('Aba Campanhas não encontrada. Execute setup.');
+  orderCore_();
   const snapshot = catalog_();
   console.log('Configuração básica verificada. Produtos no catálogo: ' + snapshot.products.length);
+}
+
+function orderCore_() {
+  const core = catalogCore_();
+  for (const name of ['setCampaigns', 'buildOrder', 'calculateOrder', 'verifyPriceQuote', 'normalizeOrderNotes']) {
+    if (typeof core[name] !== 'function') {
+      throw new Error('O serviço de pedidos está desatualizado. Atualize todos os arquivos do Apps Script e publique uma nova versão.');
+    }
+  }
+  return core;
 }
 
 function catalog_(forceRefresh = false) {
@@ -337,7 +348,7 @@ function createOrder_(input) {
   const representative = REPRESENTATIVES[input.representativeId];
   if (!representative) throw new Error('Selecione um representante válido.');
   const snapshot = catalog_(true);
-  const core = catalogCore_();
+  const core = orderCore_();
   core.setCampaigns(listCampaignConfigs_());
   core.buildOrder(input, snapshot.products, snapshot.updatedAt, 'Aguardando consulta');
   const company = lookupCompany_(input.cnpj);
@@ -345,10 +356,12 @@ function createOrder_(input) {
   const message = core.buildOrder(input, snapshot.products, snapshot.updatedAt, company.name, now);
   const order = core.calculateOrder({ ...input, campaigns: input.campaigns === undefined ? [] : input.campaigns }, snapshot.products, now);
   core.verifyPriceQuote(input, order);
+  const notes = core.normalizeOrderNotes(input.notes);
   const canonical = JSON.stringify({
     representativeId: representative.id, cnpj: company.cnpj, terms: input.terms.trim(),
     items: input.items.map(({ id, quantity }) => ({ id, quantity })).sort((a, b) => a.id.localeCompare(b.id)),
     campaigns: (input.campaigns || []).slice().sort(),
+    ...(notes ? { notes } : {}),
   });
   const fingerprint = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, canonical)
     .map((b) => ('0' + (b & 255).toString(16)).slice(-2)).join('');
@@ -370,7 +383,7 @@ function createOrder_(input) {
     const fullMessage = message;
     const saved = { id: input.id, createdAt: createdAt.toISOString(), representativeId: representative.id,
       representativeName: representative.name, cnpj: company.cnpj, companyName: company.name,
-      terms: input.terms.trim(), ...order, message: fullMessage, fingerprint };
+      terms: input.terms.trim(), notes, ...order, message: fullMessage, fingerprint };
     const json = JSON.stringify(saved);
     if (json.length > 49000) throw new Error('Pedido excede o tamanho permitido.');
     const text = (value) => /^[=+\-@\t\r]/.test(String(value)) ? "'" + value : String(value);
@@ -534,6 +547,7 @@ function editedOrderMessage_(order, changes) {
   return [
     '*Pedido Ecofitus*', `CNPJ: ${order.cnpj}`, `Razão social: ${changes.companyName}`,
     `Prazo informado: ${changes.terms}`, '', ...lines, '', `*Total: ${money(changes.totalCents)}*`,
+    ...(order.notes ? ['', `Observação: ${order.notes}`] : []),
   ].join('\n');
 }
 

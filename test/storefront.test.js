@@ -332,6 +332,7 @@ test('preços promocionais acompanham a quantidade e são enviados na cotação'
     return snapshot;
   };
   get('cnpj').value = '12345678901234';
+  get('order-notes').value = 'Entregar à tarde';
   await get('order-form').listeners.submit({ preventDefault() {} });
   assert.equal(submitted.items[0].quantity, 6);
   assert.equal(submitted.priceQuote.items[0].priceCents, 2000);
@@ -341,6 +342,8 @@ test('preços promocionais acompanham a quantidade e são enviados na cotação'
   assert.equal(get('whatsapp-status').hidden, false);
   assert.equal(get('cart-count').textContent, '0');
   assert.equal(submitted.representativeId, 'gabriel');
+  assert.equal(submitted.notes, 'Entregar à tarde');
+  assert.equal(get('order-notes').value, '');
 });
 
 test('abre a janela no clique e navega somente após salvar o pedido', async () => {
@@ -383,11 +386,28 @@ test('fecha janela e preserva carrinho se o pedido não for salvo', async () => 
     return snapshot;
   };
   get('cnpj').value = '12345678901234';
+  get('order-notes').value = 'Manter observação';
   await get('order-form').listeners.submit({ preventDefault() {} });
   assert.equal(popup.closed, true);
   assert.equal(get('cart-count').textContent, '3');
   assert.equal(get('whatsapp-link').hidden, true);
   assert.match(get('order-error').textContent, /Falha ao salvar/);
+  assert.equal(get('order-notes').value, 'Manter observação');
+});
+
+test('apresenta erro de envio sem esperar atualização lenta do catálogo', async () => {
+  const { context, get, products } = await storefront();
+  context.addProduct(products[0]);
+  context.window.ecofitusRequest = async (path) => {
+    if (path === '/api/company') return { cnpj: '12345678901234', name: 'Empresa teste' };
+    if (path === '/api/order') throw new Error('Falha ao salvar pedido.');
+    return new Promise(() => {});
+  };
+  get('cnpj').value = '12345678901234';
+  await get('order-form').listeners.submit({ preventDefault() {} });
+  assert.equal(get('order-error').hidden, false);
+  assert.match(get('order-error').textContent, /Falha ao salvar/);
+  assert.equal(get('submit-order').disabled, false);
 });
 
 test('mantém link de recuperação quando a navegação da janela falha', async () => {

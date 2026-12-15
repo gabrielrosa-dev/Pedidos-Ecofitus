@@ -14,6 +14,7 @@ function fingerprint(input) {
     items: input.items.map(({ id, quantity }) => ({ id, quantity })).sort((a, b) => a.id.localeCompare(b.id)),
     campaigns: (input.campaigns || []).slice().sort(),
   };
+  if (input.notes && input.notes.trim()) canonical.notes = input.notes.trim();
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
@@ -161,6 +162,7 @@ function buildEditedMessage(order, changes) {
     ...lines,
     '',
     `*Total: ${money(changes.totalCents)}*`,
+    ...(order.notes ? ['', `Observação: ${order.notes}`] : []),
     'Prazo, preços e disponibilidade sujeitos à confirmação comercial.',
     `Número do pedido: ${order.id}`,
     `Preparado em: ${new Date(order.createdAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
