@@ -97,7 +97,27 @@ function orderCard(order) {
   whatsapp.href = `https://wa.me/${representative.whatsapp}?text=${encodeURIComponent(order.message)}`;
   whatsapp.target = '_blank';
   whatsapp.rel = 'noopener noreferrer';
-  actions.append(edit, whatsapp);
+  const remove = element('button', 'admin-secondary-button', 'Excluir pedido');
+  remove.type = 'button';
+  remove.addEventListener('click', async () => {
+    if (!window.confirm(`Excluir o pedido ${order.id} de ${order.companyName} definitivamente do histórico? Os totais serão atualizados e o envio pelo WhatsApp não será cancelado.`)) return;
+    remove.disabled = true;
+    try {
+      const result = await request('/delete', { orderId: order.id });
+      if (result.deleted !== true) throw new Error('Não foi possível confirmar a exclusão do pedido.');
+      card.remove();
+      try {
+        await load(true);
+      } catch (error) {
+        $('status').textContent = `Pedido excluído, mas não foi possível atualizar o histórico: ${error.message}`;
+      }
+    } catch (error) {
+      $('status').textContent = error.message;
+    } finally {
+      remove.disabled = false;
+    }
+  });
+  actions.append(edit, whatsapp, remove);
   card.append(heading, mirror, actions);
   return card;
 }

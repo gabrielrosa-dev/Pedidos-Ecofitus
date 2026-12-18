@@ -50,6 +50,8 @@ function doPost(e) {
       data = listAdminOrders_(input.auth, input.start, input.end);
     } else if (input.action === 'adminUpdate') {
       data = updateAdminOrder_(input.auth, input.orderId, input.changes);
+    } else if (input.action === 'adminDelete') {
+      data = deleteAdminOrder_(input.auth, input.orderId);
     } else if (input.action === 'adminCampaignsList') {
       adminAccount_(input.auth);
       data = { campaigns: listCampaignConfigs_() };
@@ -583,6 +585,27 @@ function updateAdminOrder_(auth, orderId, changes) {
     SpreadsheetApp.flush();
     delete updated.fingerprint;
     return { order: updated };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteAdminOrder_(auth, orderId) {
+  const account = adminAccount_(auth);
+  if (!/^[0-9a-f-]{36}$/i.test(orderId || '')) throw new Error('Pedido inválido.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const result = adminOrderRows_();
+    const index = result.rows.findIndex((row) => {
+      try { return JSON.parse(row[9]).id === orderId; } catch { return false; }
+    });
+    if (index < 0) throw new Error('Pedido não encontrado.');
+    const order = JSON.parse(result.rows[index][9]);
+    if ((order.representativeId || 'gabriel') !== account.representative.id) throw new Error('Pedido não encontrado.');
+    result.sheet.deleteRow(index + 2);
+    SpreadsheetApp.flush();
+    return { deleted: true };
   } finally {
     lock.releaseLock();
   }

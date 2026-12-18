@@ -223,6 +223,37 @@ test('Apps Script autentica representante e isola, filtra e edita histórico', (
   assert.equal(denied.data.orders.length, 0);
 });
 
+test('Apps Script exclui apenas pedido do representante autenticado e atualiza os totais', () => {
+  const app = fakeAppsScript();
+  app.context.setup();
+  const hash = crypto.createHash('sha256').update('salt:senha-segura').digest('hex');
+  app.sheets.get('Representantes').appendRow(['gabriel@example.com', 'gabriel', 'salt', hash]);
+  app.sheets.get('Representantes').appendRow(['vanderson@example.com', 'vanderson', 'salt', hash]);
+  const id = '68b36a0a-27a7-4eaf-870b-231e6cfef229';
+  const order = { id, createdAt: '2026-11-10T12:00:00.000Z', representativeId: 'gabriel', totalCents: 6000 };
+  const sheet = app.sheets.get('Pedidos');
+  sheet.appendRow([id, '', '', '', '', '', '', '', '', JSON.stringify(order), 'Gabriel']);
+  const send = (action, email, password = 'senha-segura', orderId = id) => {
+    const html = app.context.doPost({ parameter: {
+      nonce: id,
+      payload: JSON.stringify({ action, auth: { email, password }, orderId }),
+    } }).html;
+    return JSON.parse(html.slice(html.indexOf('postMessage(') + 'postMessage('.length,
+      html.indexOf(',"https://gabrielrosa-dev.github.io"')));
+  };
+  assert.equal(send('adminDelete', 'gabriel@example.com', 'errada').ok, false);
+  assert.equal(send('adminDelete', 'vanderson@example.com').ok, false);
+  assert.equal(sheet.getLastRow(), 2);
+  assert.equal(send('adminDelete', 'gabriel@example.com', 'senha-segura', 'inválido').ok, false);
+  assert.equal(send('adminDelete', 'gabriel@example.com').data.deleted, true);
+  assert.equal(sheet.getLastRow(), 1);
+  const listed = send('adminList', 'gabriel@example.com');
+  assert.equal(listed.data.orders.length, 0);
+  assert.equal(listed.data.totalCents, 0);
+  assert.equal(listed.data.commissionCents, 0);
+  assert.equal(send('adminDelete', 'gabriel@example.com').ok, false);
+});
+
 test('Apps Script gerencia campanhas globais e cobra o preço fixo da campanha', () => {
   const app = fakeAppsScript();
   app.context.setup();

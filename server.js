@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const { scryptSync, timingSafeEqual, randomUUID } = require('node:crypto');
 const { normalizeCatalog, buildOrder, calculateOrder, verifyPriceQuote, MAX_AGE_MS } = require('./catalog');
 const { lookupCompany } = require('./registry');
-const { saveOrder, listOrders, updateOrder, fingerprint } = require('./orders');
+const { saveOrder, listOrders, updateOrder, deleteOrder, fingerprint } = require('./orders');
 const { getRepresentative } = require('./public/representatives');
 
 const execFileAsync = promisify(execFile);
@@ -263,6 +263,20 @@ const server = http.createServer(async (req, res) => {
       } catch (error) {
         const status = /não pertence/.test(error.message) || error.code === 'ENOENT' ? 404 : 400;
         return sendJson(res, status, { error: status === 404 ? 'Pedido não encontrado.' : error.message });
+      }
+    }
+    if (req.method === 'DELETE' && adminOrderMatch) {
+      const account = requireAdmin(req, res);
+      if (!account) return;
+      try {
+        await deleteOrder(ordersPath, adminOrderMatch[1], account.representativeId);
+        return sendJson(res, 200, { deleted: true });
+      } catch (error) {
+        if (/não pertence/.test(error.message) || error.code === 'ENOENT') {
+          return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+        }
+        console.error('Falha ao excluir pedido:', error.message);
+        return sendJson(res, 500, { error: 'Não foi possível excluir o pedido.' });
       }
     }
     if (req.method === 'GET' && (url.pathname === '/admin' || url.pathname === '/admin.js')) {

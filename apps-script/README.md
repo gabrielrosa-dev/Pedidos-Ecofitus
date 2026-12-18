@@ -10,3 +10,5 @@ Após alterações no serviço ou nos módulos compartilhados:
 5. Confira se a URL `/exec` permanece igual à configurada em `public/config.js` e teste o envio com um pedido autorizado.
 
 Atualizar apenas `Code.gs` pode causar o erro `core.setCampaigns is not a function` e impedir o salvamento. A observação opcional é incluída na mensagem e nos dados do histórico.
+
+A exclusão de pedidos no painel requer uma nova implantação do serviço. Ela remove o pedido da aba `Pedidos` e dos totais do histórico, mas não cancela mensagens já enviadas pelo WhatsApp.

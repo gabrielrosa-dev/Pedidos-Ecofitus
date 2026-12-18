@@ -42,6 +42,7 @@ window.ecofitusRequest = function (path, body) {
   }
   const action = path === '/api/company' ? 'company'
     : path === '/api/order' ? 'order'
+    : path === '/api/admin/orders/delete' ? 'adminDelete'
     : path.startsWith('/api/admin/orders/') ? 'adminUpdate'
     : path === '/api/admin/orders' ? 'adminList'
     : path === '/api/admin/campaigns' ? 'adminCampaignsList'
@@ -67,7 +68,7 @@ window.ecofitusRequest = function (path, body) {
         ? { action, order: body }
         : action === 'adminList'
           ? { action, auth: body.auth, start: body.start, end: body.end }
-          : action === 'adminUpdate'
+          : action === 'adminUpdate' || action === 'adminDelete'
             ? { action, auth: body.auth, orderId: body.orderId, changes: body.changes }
             : {
               action, auth: body.auth, campaign: body.campaign, campaignId: body.campaignId,

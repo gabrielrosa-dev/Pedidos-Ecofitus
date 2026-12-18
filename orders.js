@@ -201,4 +201,16 @@ async function updateOrder(directory, id, representativeId, input) {
   return operation;
 }
 
-module.exports = { saveOrder, listOrders, updateOrder, fingerprint };
+async function deleteOrder(directory, id, representativeId) {
+  if (typeof id !== 'string' || !ID.test(id)) throw new Error('Identificador de pedido inválido.');
+  const operation = queue.then(async () => {
+    const file = path.join(directory, `${id}.json`);
+    const order = JSON.parse(await fs.readFile(file, 'utf8'));
+    if ((order.representativeId || 'gabriel') !== representativeId) throw new Error('Pedido não pertence a este representante.');
+    await fs.unlink(file);
+  });
+  queue = operation.catch(() => {});
+  return operation;
+}
+
+module.exports = { saveOrder, listOrders, updateOrder, deleteOrder, fingerprint };

@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { saveOrder, listOrders, updateOrder, fingerprint } = require('../orders');
+const { saveOrder, listOrders, updateOrder, deleteOrder, fingerprint } = require('../orders');
 
 test('salva histórico e reutiliza pedido ao repetir identificador', async (t) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ecofitus-test-'));
@@ -55,4 +55,19 @@ test('identificador considera a observação sem alterar pedidos antigos sem obs
   const input = { representativeId: 'gabriel', cnpj: '23624691000108', terms: '28 dias', items: [], campaigns: [] };
   assert.equal(fingerprint(input), fingerprint({ ...input, notes: '  ' }));
   assert.notEqual(fingerprint(input), fingerprint({ ...input, notes: 'Entregar à tarde' }));
+});
+
+test('exclui somente pedido do representante e preserva os demais', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ecofitus-test-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const id = randomUUID();
+  const otherId = randomUUID();
+  await saveOrder(directory, id, { representativeId: 'gabriel', createdAt: '2026-01-01' }, 'hash');
+  await saveOrder(directory, otherId, { representativeId: 'vanderson', createdAt: '2026-01-02' }, 'hash');
+  await assert.rejects(deleteOrder(directory, '../invalid', 'gabriel'), /inválido/);
+  await assert.rejects(deleteOrder(directory, id, 'vanderson'), /não pertence/);
+  assert.equal((await listOrders(directory)).length, 2);
+  await deleteOrder(directory, id, 'gabriel');
+  assert.deepEqual((await listOrders(directory)).map((order) => order.id), [otherId]);
+  await assert.rejects(deleteOrder(directory, id, 'gabriel'), { code: 'ENOENT' });
 });
