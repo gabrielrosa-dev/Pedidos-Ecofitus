@@ -57,6 +57,8 @@ async function storefront(storage = new Map()) {
     window: {
       ecofitusRequest: async () => snapshot,
       open: () => null,
+      navigator: { userAgent: 'Desktop', platform: 'Win32', maxTouchPoints: 0 },
+      location: { href: '' },
       EcofitusCampaigns: { campaigns: [] },
       EcofitusPricing: require('../public/pricing'),
       EcofitusRepresentatives: require('../public/representatives'),
@@ -338,7 +340,7 @@ test('preços promocionais acompanham a quantidade e são enviados na cotação'
   assert.equal(submitted.priceQuote.items[0].priceCents, 2000);
   assert.equal(submitted.priceQuote.campaigns.length, 0);
   assert.equal(get('whatsapp-link').hidden, false);
-  assert.equal(get('whatsapp-link').href, 'https://wa.me/5541995922369?text=pedido');
+  assert.equal(get('whatsapp-link').href, 'https://web.whatsapp.com/send?phone=5541995922369&text=pedido');
   assert.equal(get('whatsapp-status').hidden, false);
   assert.equal(get('cart-count').textContent, '0');
   assert.equal(submitted.representativeId, 'gabriel');
@@ -351,7 +353,7 @@ test('abre a janela no clique e navega somente após salvar o pedido', async () 
   context.addProduct(products[0]);
   let resolveOrder;
   let opened = false;
-  const popup = { closed: false, location: { replace(url) { this.url = url; } }, close() { this.closed = true; } };
+  const popup = { closed: false, location: { replace(url) { this.url = url; } }, focus() {}, close() { this.closed = true; } };
   context.window.open = (url, target) => {
     opened = true;
     assert.equal(url, 'about:blank');
@@ -371,8 +373,91 @@ test('abre a janela no clique e navega somente após salvar o pedido', async () 
   assert.equal(popup.location.url, undefined);
   resolveOrder({ url: 'https://wa.me/5541995922369?text=pedido' });
   await submission;
-  assert.equal(popup.location.url, 'https://wa.me/5541995922369?text=pedido');
+  assert.equal(popup.location.url, 'https://web.whatsapp.com/send?phone=5541995922369&text=pedido');
   assert.equal(get('whatsapp-link').hidden, false);
+});
+
+test('celulares e tablets abrem o aplicativo sem criar aba extra', async () => {
+  const devices = [
+    { userAgent: 'Mozilla/5.0 (Linux; Android 14; Tablet)', platform: 'Linux', maxTouchPoints: 5 },
+    { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', platform: 'iPhone', maxTouchPoints: 5 },
+    { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 5 },
+  ];
+  for (const device of devices) {
+    const { context, get, products, snapshot } = await storefront();
+    context.window.navigator = device;
+    context.window.open = () => { throw new Error('Não deve abrir uma aba'); };
+    context.window.ecofitusRequest = async (path) => {
+      if (path === '/api/company') return { cnpj: '12345678901234', name: 'Empresa teste' };
+      if (path === '/api/order') return { url: 'https://wa.me/5541995922369?text=pedido%20%26%20teste' };
+      return snapshot;
+    };
+    context.addProduct(products[0]);
+    get('cnpj').value = '12345678901234';
+    await get('order-form').listeners.submit({ preventDefault() {} });
+    const url = 'whatsapp://send?phone=5541995922369&text=pedido%20%26%20teste';
+    assert.equal(context.window.location.href, url);
+    assert.equal(get('whatsapp-link').href, url);
+    assert.equal(get('whatsapp-link').target, '_self');
+    assert.equal(get('cart-count').textContent, '0');
+  }
+});
+
+test('mantém link para o aplicativo quando o navegador bloqueia a abertura automática', async () => {
+  const { context, get, products, snapshot } = await storefront();
+  context.window.navigator = { userAgent: 'Android', platform: 'Linux', maxTouchPoints: 5 };
+  Object.defineProperty(context.window.location, 'href', { set() { throw new Error('Abertura bloqueada'); } });
+  context.window.ecofitusRequest = async (path) => {
+    if (path === '/api/company') return { cnpj: '12345678901234', name: 'Empresa teste' };
+    if (path === '/api/order') return { url: 'https://wa.me/5541995922369?text=pedido' };
+    return snapshot;
+  };
+  context.addProduct(products[0]);
+  get('cnpj').value = '12345678901234';
+  await get('order-form').listeners.submit({ preventDefault() {} });
+  assert.equal(get('whatsapp-link').hidden, false);
+  assert.equal(get('whatsapp-link').href, 'whatsapp://send?phone=5541995922369&text=pedido');
+  assert.equal(get('cart-count').textContent, '0');
+});
+
+test('reutiliza a janela aberta pelo sistema e não a fecha se um pedido falhar', async () => {
+  const { context, get, products, snapshot } = await storefront();
+  let openCount = 0;
+  let orderCount = 0;
+  let focused = 0;
+  const urls = [];
+  const popup = {
+    closed: false,
+    location: { replace(url) { urls.push(url); } },
+    focus() { focused++; },
+    close() { this.closed = true; },
+  };
+  context.window.open = () => { openCount++; return popup; };
+  context.window.ecofitusRequest = async (path) => {
+    if (path === '/api/company') return { cnpj: '12345678901234', name: 'Empresa teste' };
+    if (path === '/api/order') {
+      orderCount++;
+      if (orderCount === 2) throw new Error('Falha ao salvar pedido.');
+      return { url: `https://wa.me/5541995922369?text=pedido${orderCount}` };
+    }
+    return snapshot;
+  };
+  get('cnpj').value = '12345678901234';
+  for (let i = 0; i < 3; i++) {
+    if (i !== 2) context.addProduct(products[0]);
+    await get('order-form').listeners.submit({ preventDefault() {} });
+  }
+  assert.equal(openCount, 1);
+  assert.equal(popup.closed, false);
+  assert.equal(focused, 2);
+  assert.deepEqual(urls, [
+    'https://web.whatsapp.com/send?phone=5541995922369&text=pedido1',
+    'https://web.whatsapp.com/send?phone=5541995922369&text=pedido3',
+  ]);
+  popup.closed = true;
+  context.addProduct(products[0]);
+  await get('order-form').listeners.submit({ preventDefault() {} });
+  assert.equal(openCount, 2);
 });
 
 test('fecha janela e preserva carrinho se o pedido não for salvo', async () => {
@@ -428,7 +513,7 @@ test('mantém link de recuperação quando a navegação da janela falha', async
   await get('order-form').listeners.submit({ preventDefault() {} });
   assert.equal(popup.closed, true);
   assert.equal(get('whatsapp-link').hidden, false);
-  assert.equal(get('whatsapp-link').href, 'https://wa.me/5541995922369?text=pedido');
+  assert.equal(get('whatsapp-link').href, 'https://web.whatsapp.com/send?phone=5541995922369&text=pedido');
   assert.equal(get('cart-count').textContent, '0');
 });
 

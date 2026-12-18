@@ -18,6 +18,7 @@ let verifiedCnpj = '';
 let lookupVersion = 0;
 let lookupTimer;
 let lookupPromise;
+let lastWhatsappWindow = null;
 const cart = new Map();
 const productSummaries = new Map();
 const selectedCampaigns = new Set();
@@ -739,16 +740,27 @@ $('order-form').addEventListener('submit', async (event) => {
   const submittedVersion = orderVersion;
   let orderRequested = false;
   let whatsappWindow = null;
+  let newWhatsappWindow = false;
+  const navigator = window.navigator;
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('submit-order').disabled = true;
   try {
     if (!assignedRepresentative) throw new Error('Acesse o catálogo pelo link enviado pelo seu representante.');
     const cnpj = $('cnpj').value.replace(/\D/g, '');
     if (cnpj.length !== 14) throw new Error('Informe um CNPJ completo.');
-    try {
-      whatsappWindow = window.open('about:blank', '_blank');
-      if (whatsappWindow) whatsappWindow.opener = null;
-    } catch (error) {
-      console.warn('Não foi possível abrir a janela do WhatsApp:', error.message);
+    if (!mobile) {
+      try {
+        if (lastWhatsappWindow && !lastWhatsappWindow.closed) {
+          whatsappWindow = lastWhatsappWindow;
+        } else {
+          whatsappWindow = window.open('about:blank', '_blank');
+          newWhatsappWindow = Boolean(whatsappWindow);
+          if (whatsappWindow) whatsappWindow.opener = null;
+        }
+      } catch (error) {
+        console.warn('Não foi possível abrir a janela do WhatsApp:', error.message);
+      }
     }
     if (verifiedCnpj !== cnpj) {
       clearTimeout(lookupTimer);
@@ -784,15 +796,32 @@ $('order-form').addEventListener('submit', async (event) => {
     if (typeof result.url !== 'string' || !/^https:\/\/wa\.me\/[1-9]\d{9,14}\?text=/.test(result.url)) {
       throw new Error('O pedido foi salvo, mas o link do WhatsApp é inválido. Entre em contato com a equipe comercial.');
     }
-    $('whatsapp-link').href = result.url;
+    const whatsappUrl = result.url.replace(
+      /^https:\/\/wa\.me\/(\d+)\?text=/,
+      mobile ? 'whatsapp://send?phone=$1&text=' : 'https://web.whatsapp.com/send?phone=$1&text='
+    );
+    $('whatsapp-link').href = whatsappUrl;
+    $('whatsapp-link').target = mobile ? '_self' : '_blank';
     $('whatsapp-link').hidden = false;
     $('whatsapp-status').hidden = false;
-    if (whatsappWindow && !whatsappWindow.closed) {
+    if (mobile) {
       try {
-        whatsappWindow.location.replace(result.url);
+        window.location.href = whatsappUrl;
+      } catch (error) {
+        console.warn('Não foi possível abrir o aplicativo do WhatsApp:', error.message);
+      }
+    } else if (whatsappWindow && !whatsappWindow.closed) {
+      try {
+        whatsappWindow.location.replace(whatsappUrl);
+        lastWhatsappWindow = whatsappWindow;
+        try {
+          whatsappWindow.focus();
+        } catch (error) {
+          console.warn('Não foi possível destacar a janela do WhatsApp:', error.message);
+        }
       } catch (error) {
         console.warn('Não foi possível abrir o WhatsApp:', error.message);
-        whatsappWindow.close();
+        if (newWhatsappWindow) whatsappWindow.close();
       }
     }
     whatsappWindow = null;
@@ -802,7 +831,7 @@ $('order-form').addEventListener('submit', async (event) => {
     orderId = crypto.randomUUID();
     persistCart();
   } catch (error) {
-    if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
+    if (newWhatsappWindow && whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
     $('order-error').textContent = error.message;
     $('order-error').hidden = false;
     if (orderRequested) {
